@@ -57,6 +57,9 @@ fn first_boot_and_invalid_batches() {
     let view = ctl.perform(&json!({"op":"status"})).unwrap();
     assert_eq!(view["configured"], false);
     assert_eq!(view["feeds"], json!([]));
+    assert_eq!(view["region"]["enabled"], true);
+    assert_eq!(view["region"]["automatic"], true);
+    assert_eq!(view["region"]["cached"], false);
     assert_eq!(ctl.perform(&json!({"op":"preflight"})), Err(NO_NODES));
     assert!(
         ctl.perform(
@@ -140,4 +143,51 @@ fn isolated_mihomo() {
     perform(json!({"op":"delete","id":next})).unwrap();
     assert!(ctl.store().unwrap().metered.is_empty());
     assert_eq!(ctl.group().unwrap()["all"].as_array().unwrap().len(), 54);
+}
+
+#[test]
+#[ignore = "Use local CN MRS fixtures and a verified native Mihomo"]
+fn offline_public_first_install() {
+    let (_lab, ctl) = setup();
+    let src = PathBuf::from(std::env::var_os("HOSHILINKS_TEST_RULES").unwrap());
+    assert!(src.is_absolute());
+    for (input, output) in [
+        ("geosite.mrs", "seed-site.mrs"),
+        ("geoip.mrs", "seed-ip.mrs"),
+    ] {
+        fs::copy(src.join(input), ctl.run.join(output)).unwrap();
+    }
+    // Fetching rules must not create a node or enable an empty installation.
+    assert_eq!(ctl.update_region(false, true).unwrap()["changed"], true);
+    assert!(!ctl.active());
+    assert_eq!(ctl.perform(&json!({"op":"preflight"})), Err(NO_NODES));
+    assert_eq!(
+        ctl.perform(&json!({"op":"status"})).unwrap()["configured"],
+        false
+    );
+    let add = |mut op: Value| {
+        op["rev"] = json!(ctl.store().unwrap().rev);
+        ctl.perform(&op).unwrap();
+    };
+    add(
+        json!({"op":"saveRule","kind":"DOMAIN-SUFFIX","value":"demo.cn","action":"REJECT","enabled":true}),
+    );
+    add(json!({"op":"add","links":"trojan://fixture@demo.invalid:443#First"}));
+    ctl.perform(&json!({"op":"preflight"})).unwrap();
+    let profile = || ctl.store().unwrap().config(ctl.template().unwrap());
+    let first = profile();
+    assert_eq!(first["proxy-groups"][0]["use"], json!(["Personal"]));
+    assert!(first["proxy-providers"].get("HoshiFeed").is_none());
+    assert_eq!(first["rules"].as_array().unwrap().len(), 4);
+    assert_eq!(first["rules"][0], "DOMAIN-SUFFIX,demo.cn,REJECT");
+    assert_eq!(first["rules"][3], "MATCH,HoshiLinks");
+    add(json!({"op":"regionSettings","enabled":false,"automatic":true}));
+    assert_eq!(
+        profile()["rules"],
+        json!(["DOMAIN-SUFFIX,demo.cn,REJECT", "MATCH,HoshiLinks"])
+    );
+    assert!(profile().get("sniffer").is_none());
+    add(json!({"op":"regionSettings","enabled":true,"automatic":false}));
+    assert_eq!(profile(), first);
+    assert!(!ctl.active());
 }

@@ -10,6 +10,9 @@ const demoState={
     {key:'n3',name:'Berlin · TLS',src:'travel',kind:'trojan',meter:true},
     {key:'n4',name:'Osaka · Home',src:'Personal',kind:'ss',ms:45}
   ],
+  region:{enabled:true,automatic:true,cached:!demoEmpty,failed:false,
+    checked:demoEmpty?0:Math.floor(demoStart/1000)-2100,updated:demoEmpty?0:Math.floor(demoStart/1000)-2100,
+    next:demoEmpty?0:Math.floor(demoStart/1000)+84300,domains:108690,v4:4111,v6:1293},
   rules:demoEmpty?[]:[
     {id:'r1',kind:'DOMAIN-SUFFIX',value:'example.org',action:'DIRECT',enabled:true},
     {id:'r2',kind:'DOMAIN',value:'video.example.net',action:'HoshiLinks',enabled:true}

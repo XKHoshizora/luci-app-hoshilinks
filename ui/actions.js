@@ -101,8 +101,36 @@ async function action(act){
     case 'toggle':await save('toggleRule',{id:r.id},r.enabled?'规则已暂停':'规则已启用');break
     case 'up':case 'down':await save('moveRule',{id:r.id,dir:k==='up'?-1:1},'已更改规则顺序');break
     case 'removeRule':confirmAction('删除规则',`删除「${r.value}」的匹配规则并重新加载配置。`,'删除规则',()=>save('dropRule',{id:r.id},'规则已删除'),true);break
-    case 'start':confirmAction('启用主网络代理','启用后将接管主网络的公网流量和普通 DNS 查询，并设为开机启动。请确认已备份配置，首条线路或之前的选择可能产生流量费用。','启用并设为自启',()=>save('start',{},'已启用并设为开机启动'));break
-    case 'stop':confirmAction('暂停服务','暂停后主网络会恢复上游直连，同时取消开机启动。需要代理时请重新启用。','暂停并直连',()=>save('stop',{},'服务已暂停，主网络已恢复直连'),true);break
+    case 'regionEnabled':{
+      const enabled=!data.region.enabled
+      const note=enabled?'自定义规则仍然优先。命中的国内流量将使用本地网络出口。':'自定义规则仍然有效。其余主网公网流量将使用手选节点，已下载的规则会保留。'
+      confirmAction(enabled?'开启国内直连':'关闭国内直连',note,enabled?'开启直连':'关闭直连',
+        ()=>save('regionSettings',{enabled,automatic:data.region.automatic},enabled?'已开启国内直连':'已关闭国内直连'))
+      break
+    }
+    case 'regionAuto':{
+      const automatic=!data.region.automatic
+      await save('regionSettings',{enabled:data.region.enabled,automatic},automatic?'已开启每日自动更新':'已切换为手动更新，现有规则继续生效')
+      break
+    }
+    case 'updateRegion':{
+      pending=true
+      try{
+        const s=await api('updateRegion')
+        toast(s.changed?'国内规则库已更新':'已检查，规则库没有变化')
+      }finally{
+        pending=false
+        await loadState(true)
+      }
+      break
+    }
+    case 'autostart':{
+      const enabled=!data.boot
+      await save('autostart',{enabled},(enabled?'已开启':'已关闭')+'开机自启，当前 VPN 状态不变')
+      break
+    }
+    case 'start':confirmAction('启用 VPN',data.boot?'主网络将按分流规则访问公网。开机自启保持开启。':'主网络将按分流规则访问公网。开机自启保持关闭，下次重启后需要手动启用。','启用 VPN',()=>save('start',{},'VPN 已启用'));break
+    case 'stop':confirmAction('暂停 VPN',data.boot?'主网络将恢复上游直连。开机自启保持开启，下次重启路由器时 VPN 会自动启用。':'主网络将恢复上游直连。开机自启保持关闭，重启后也需手动启用 VPN。','暂停并直连',()=>save('stop',{},'VPN 已暂停，主网络已恢复直连'),true);break
   }
 }
 document.addEventListener('click',e=>{
@@ -111,9 +139,9 @@ document.addEventListener('click',e=>{
   const act=b.dataset.act
   if(pending){toast('正在保存，请稍候');return}
   const text=b.innerHTML
-  if(/^(refresh:|select:|start$|toggle:|up:|down:)/.test(act)){
+  if(/^(refresh:|select:|updateRegion$|toggle:|up:|down:)/.test(act)){
     b.disabled=true
-    if(!b.classList.contains('pick')&&!b.classList.contains('iconbtn')&&!b.classList.contains('toggle'))b.textContent='处理中…'
+    if(!b.classList.contains('pick')&&!b.classList.contains('iconbtn')&&!b.classList.contains('toggle'))b.textContent=act==='updateRegion'?'检查中…':'处理中…'
   }
   action(act).catch(e=>toast(e.message,true)).finally(()=>{if(b.isConnected&&b.disabled){b.disabled=false;b.innerHTML=text}})
 })

@@ -18,6 +18,9 @@ router.json
 runtime.json
 store.json
 *.pending
+*.mrs
+region-health.json
+region-check.txt
 *.pem
 *.key
 *.age

@@ -2,7 +2,7 @@
 
 A lightweight LuCI dashboard for Mihomo on the GL-MT3000. Paste a standalone node, manage multiple subscriptions, set routing rules and inspect live traffic. The interface is in Simplified Chinese.
 
-[简体中文](README.md) · [Mobile view](docs/mobile.jpg) · [Installation](docs/INSTALL.md) · [Development](CONTRIBUTING.md) · [GPL-3.0-only](LICENSE)
+[简体中文](README.md) · [Mobile view](docs/mobile.jpg) · [Routing view](docs/rules.jpg) · [Installation](docs/INSTALL.md) · [Development](CONTRIBUTING.md) · [GPL-3.0-only](LICENSE)
 
 ![HoshiLinks desktop dashboard with simulated data](docs/desktop.jpg)
 
@@ -20,7 +20,7 @@ Open [the preview](http://localhost:8765/). Pass `--empty` to explore first use.
 
 ## Supported target
 
-The initial release candidate targets **GL-MT3000 with OpenWrt 21.02, classic Lua LuCI, firewall3 and IPv4/IPv6 iptables**. It is not a drop-in package for firewall4 or nftables. The installer checks compatibility and refuses to overwrite an existing installation. A clean hardware installation of this public candidate has not yet been verified.
+The current release candidate targets **GL-MT3000 with OpenWrt 21.02, classic Lua LuCI, firewall3 and IPv4/IPv6 iptables**. It is not a drop-in package for firewall4 or nftables. The installer checks compatibility and refuses to overwrite an existing installation. A clean hardware installation of this public candidate has not yet been verified.
 
 The Rust helper runs on demand. Mihomo runs separately and exposes a local Unix socket. No network controller port or third-party subscription conversion service is required. The source archive contains no user nodes, credentials or Mihomo binary.
 
@@ -38,9 +38,13 @@ The archive and checksum appear under `dist/`. Verify a separate [Mihomo release
 
 ## Controls
 
+**开机自启** controls the next router boot. **启用 VPN** and **暂停 VPN** control the current session. For example, pausing with automatic startup enabled restores direct access until you start the service or reboot the router. A new installation starts with both settings off.
+
 - **节点** manages standalone nodes and subscriptions in one manual group. Common VLESS, Hysteria2, Trojan, Shadowsocks, VMess and TUIC links are supported. A metered label skips batch testing and asks for confirmation on individual tests and switches. It cannot enforce billing limits.
 - **订阅** accepts trusted public HTTPS feeds containing Clash YAML, plain links or Base64 lists. Each source can refresh manually or on a 1, 3, 6, 12, 24 or 48 hour interval. The service checks for due sources approximately every five minutes. The per-feed size limit is 512 KiB. The local store is limited to 3 MiB.
-- **分流规则** applies the first matching rule. Choose the selected route, direct access or rejection. Remaining public traffic from the main LAN uses the selected node. Subscription updates do not replace routing rules. No regional ruleset is downloaded.
+- **分流规则** evaluates enabled custom rules in order, then sends matching mainland China domains and address ranges directly. Other public traffic uses your selected node. Direct destinations see your upstream address. Switch off **国内直连** to keep only your custom rules and manual selection.
+- **每日自动更新** checks [MetaCubeX regional data](https://github.com/MetaCubeX/meta-rules-dat) every 24 hours while running. **立即更新** checks immediately. Disabling automatic updates retains the last valid rules. A failed check keeps the cache and retries after about an hour. With no valid cache, unmatched traffic uses the selected node. Subscription updates only change nodes.
+- The router uses visible HTTP, TLS and QUIC hostnames locally to match common web connections when DNS data is missing. It keeps the original destination. The rule source receives direct HTTPS requests from the router. See [security notes](SECURITY.md).
 - **实时连接** shows active connections and counters. Traffic samples arrive every two seconds. The browser draws a rolling 60-second graph about one sample behind real time.
 
 **Stopping the service or a failure can restore direct upstream access.** Only the main LAN is covered. Local destinations, guest traffic and the router's own outbound connections follow their existing routes. See [security notes](SECURITY.md).

@@ -88,9 +88,23 @@ function change()
         return
     end
     local op=obj.op
-    if op=="start" or op=="stop" then
-        local start=op=="start"
-        if start then
+    -- Boot policy and the current session are independent. Only fixed commands
+    -- run here and neither "start" nor "stop" changes the boot setting.
+    if op=="autostart" or op=="start" or op=="stop" then
+        local boot=op=="autostart"
+        if boot and type(obj.enabled)~="boolean" then
+            http.write_json({ok=false,error="请指定是否开机自启"})
+            return
+        end
+        local want=(boot and obj.enabled) or op=="start"
+        local function boot_on()
+            return sys.call("/etc/init.d/hoshilinks enabled >/dev/null 2>&1")==0
+        end
+        local function matches()
+            if boot then return boot_on()==want end
+            return started()==want
+        end
+        if want and not started() then
             local cfg=call_helper('{"op":"preflight"}')
             local result=cfg and json.parse(cfg)
             if not result or not result.ok then
@@ -98,18 +112,27 @@ function change()
                 return
             end
         end
-        local cmd=start and "/etc/init.d/hoshilinks start" or "(/etc/init.d/hoshilinks disable && /etc/init.d/hoshilinks stop)"
-        local ok=sys.call(cmd.." >/dev/null 2>&1")==0
-        for i=1,12 do
-            if started()==start then break end
-            n.nanosleep(1)
+        local cmd
+        if boot then
+            cmd=want and "/etc/init.d/hoshilinks enable" or "/etc/init.d/hoshilinks disable"
+        else
+            cmd=want and "/etc/init.d/hoshilinks start" or "/etc/init.d/hoshilinks stop"
         end
-        if start then
-            ok=ok and started() and sys.call("/etc/init.d/hoshilinks enable >/dev/null 2>&1")==0
-            if not ok then sys.call("/etc/init.d/hoshilinks stop >/dev/null 2>&1") end
+        local ok=matches()
+        if not ok or op=="stop" then
+            ok=sys.call(cmd.." >/dev/null 2>&1")==0
+            if not boot then
+                for i=1,12 do
+                    if matches() then break end
+                    n.nanosleep(1)
+                end
+                if want and not matches() then
+                    sys.call("/etc/init.d/hoshilinks stop >/dev/null 2>&1")
+                end
+            end
         end
-        if ok and started()==start then http.write_json({ok=true})
-        else http.write_json({ok=false,error="服务尚未就绪，请稍后刷新状态"}) end
+        if ok and matches() then http.write_json({ok=true})
+        else http.write_json({ok=false,error=boot and "开机设置未生效，请刷新后重试" or "VPN 状态未确认，请稍后刷新"}) end
         return
     end
     local raw=call_helper(payload)

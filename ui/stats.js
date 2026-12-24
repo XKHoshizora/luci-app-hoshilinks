@@ -3,10 +3,10 @@ function summary(){
   const el=$('summary');el.hidden=page!=='nodes'
   if(el.hidden){stopGraph();return}
   const on=data.active
-  $('current').innerHTML=`<div class="pills"><span class="pill ${on?'online':''}"><i class="dot"></i>${on?'运行中':data.starting?'连接中':'已暂停'}</span><span class="pill">${data.boot?'开机自启':'未设自启'}</span></div>
+  $('current').innerHTML=`<div class="pills"><span class="pill ${on?'online':''}"><i class="dot"></i>${on?'运行中':data.starting?'连接中':'已暂停'}</span>${settingSwitch('autostart','开机自启',data.boot,!data.boot&&data.configured===false,'仅影响下次重启，不改变当前 VPN 状态')}</div>
     <h2 class="currentName ${on&&nameOf(data.now).length>21?'extended':''}">${esc(on?nameOf(data.now):data.starting?'等待内核响应':'上游直连')}</h2>
-    <p class="subtext">${on?'主网络 · 局域网直连':'主网络 · 未启用代理'}</p>
-    ${on?btn('stop','暂停','pause'):data.configured?btn('start','启用','play','sm main'):'<p class="hint">添加节点或订阅后即可启用</p>'}`
+    <p class="subtext">${on?(data.region?.enabled&&data.region.cached?'主网络 · 国内直连 · 其余走代理':'主网络 · 局域网直连'):'VPN 已暂停 · 主网络直连'}</p>
+    ${on?btn('stop','暂停 VPN','pause'):data.configured?btn('start','启用 VPN','play','sm main'):'<p class="hint">添加节点或订阅后即可启用</p>'}`
   renderGraph()
 }
 function renderList(){

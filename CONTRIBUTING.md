@@ -5,13 +5,14 @@
 ## 本地环境
 
 - macOS 或 Linux，Python 3.11+，Node.js 20+，Make，Rust 1.89+，rustfmt 和 Clippy。
-- 交叉编译需要 `rustup target add aarch64-unknown-linux-musl`。如已安装 Lua 5.1 的 luac，测试也会检查控制器语法。
+- 交叉编译需要 `rustup target add aarch64-unknown-linux-musl`。安装 Lua 5.1 或 LuaJIT 后运行控制器测试，可用 `LUA51` 指定解释器路径。
 - `make demo` 打开只读演示。预览不会连接设备。请勿在真实系统代理或日常使用的实例上实验。
 
 ## 提交前检查
 
 ```sh
 make check
+make check-controls
 make package
 ```
 
@@ -21,7 +22,15 @@ make package
 HOSHILINKS_TEST_CORE=/absolute/path/to/verified/mihomo make smoke
 ```
 
-此测试只使用独立临时目录、Unix 套接字和虚构节点。它不启用 TUN、DNS 或代理监听端口，不进行连通性或带宽测试。未设置该变量时 `make check` 会跳过此项。
+此测试只使用独立临时目录、Unix 套接字和虚构节点。它不启用 TUN、DNS 或代理监听端口，不进行连通性或带宽测试。`make check` 不要求外部内核。缺少 Lua 5.1 时会提示跳过控制器测试，显式执行 `make check-controls` 时缺少解释器会失败。控制器测试使用模拟系统服务，覆盖 VPN 与开机自启四种组合。
+
+分流回归测试读取两份本地 MRS 数据。先从 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 核对同一提交的 `geosite/cn.mrs` 和 `geoip/cn.mrs`，分别保存为仓库外的 `geosite.mrs` 和 `geoip.mrs`。测试本身无需联网。它会启动独立内核，验证空配置首次添加节点、优先级、切换、旧缓存恢复与缺失文件处理。
+
+```sh
+export HOSHILINKS_TEST_CORE=/absolute/path/to/verified/mihomo
+export HOSHILINKS_TEST_RULES=/absolute/path/to/verified/fixtures
+make smoke-rules
+```
 
 ## 项目布局
 
@@ -35,4 +44,4 @@ Pull Request 请说明改动原因、可重复的验证方式和设备测试范�
 
 ## English
 
-Please include a minimal reproduction with synthetic data and describe what you tested. Run `make check` and `make package`. The optional `make smoke` command uses a verified native Mihomo executable in an isolated directory with no proxy listener, DNS or TUN. Include a rollback plan for networking or storage changes. Never submit personal data or live credentials. Contributions must be compatible with GPL-3.0-only.
+Please include a minimal reproduction with synthetic data and describe what you tested. Run `make check` and `make package`. Use Lua 5.1 for `make check-controls`. Set `HOSHILINKS_TEST_RULES` to a directory with the two verified local fixtures above for `make smoke-rules`. The optional `make smoke` command uses a verified native Mihomo executable in an isolated directory with no proxy listener, DNS or TUN. Include a rollback plan for networking or storage changes. Never submit personal data or live credentials. Contributions must be compatible with GPL-3.0-only.

@@ -74,7 +74,7 @@ impl Layout {
         let ms = self.read(&p).ok().and_then(|v| v["delay"].as_u64());
         Ok(json!({"delay":ms}))
     }
-    fn checker(&self) -> Command {
+    pub(crate) fn checker(&self) -> Command {
         #[cfg(test)]
         if !self.prod
             && let Some(path) = std::env::var_os("HOSHILINKS_TEST_CORE")
@@ -115,7 +115,7 @@ impl Layout {
             if let Ok(g) = self.group() {
                 let all = g["all"].as_array().unwrap();
                 if want.is_empty() {
-                    return Ok(());
+                    return self.verify_region(conf);
                 }
                 if all.iter().any(|s| s == want) {
                     // Reassert existing routes only if a TUN reload discarded the interface routes.
@@ -148,7 +148,7 @@ impl Layout {
                     if g["now"] != want {
                         self.choose(want)?
                     }
-                    return Ok(());
+                    return self.verify_region(conf);
                 }
             }
             std::thread::sleep(Duration::from_millis(100));

@@ -9,6 +9,8 @@ pub struct Store {
     pub local: Vec<Local>,
     pub feeds: Vec<Feed>,
     pub rules: Vec<Rule>,
+    #[serde(default)]
+    pub region: crate::region::Region,
     pub labels: BTreeMap<String, String>,
     pub hidden: BTreeMap<String, String>,
     // Internal IDs stay stable when local nodes are renamed.
@@ -158,6 +160,7 @@ impl Store {
                 )
             })
             .collect();
+        self.region.configure(&mut data, &mut rules);
         rules.push("MATCH,HoshiLinks".into());
         data["rules"] = json!(rules);
         data

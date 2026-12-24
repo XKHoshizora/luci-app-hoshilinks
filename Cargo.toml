@@ -1,6 +1,6 @@
 [package]
 name = "hlctl"
-version = "2.0.0-rc.1"
+version = "2.1.0-rc.1"
 edition = "2024"
 publish = false
 license = "GPL-3.0-only"
@@ -16,6 +16,7 @@ base64 = "0.22"
 percent-encoding = "2"
 url = "2.5"
 libc = "0.2"
+sha2 = "0.10"
 
 [profile.release]
 opt-level = "s"

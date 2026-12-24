@@ -41,15 +41,58 @@ function showFeeds(){
 }
 const rules={ 'DOMAIN':'完整域名','DOMAIN-SUFFIX':'域名后缀','DOMAIN-KEYWORD':'域名关键词','IP-CIDR':'IPv4 地址段','IP-CIDR6':'IPv6 地址段','DST-PORT':'目标端口','NETWORK':'网络协议'}
 const targets={HoshiLinks:'当前线路',DIRECT:'直连',REJECT:'拦截'}
+function settingSwitch(act,label,on,disabled=false,title=''){
+  return `<button type="button" class="setting-switch" data-act="${act}" role="switch" aria-label="${esc(label)}" aria-checked="${!!on}" ${disabled?'disabled':''} title="${esc(title||label)}"><span>${esc(label)}</span><i aria-hidden="true"></i></button>`
+}
+function regionCard(){
+  const a=data.region
+  if(!a)return '<p class="subline">请刷新管理页以读取分流设置。</p>'
+  const use=a.enabled&&a.cached
+  const count=x=>Number(x||0).toLocaleString('zh-CN')
+  const mode=!a.enabled?'已关闭':!a.cached?'等待下载':!data.active?'VPN 已暂停':a.failed?'沿用缓存':'已生效'
+  const status=a.failed?(a.cached?'更新失败，保留上次有效规则':'下载未成功，暂用当前线路'):''
+  const schedule=!a.enabled?'开启国内直连后可更新':!a.automatic?'仅手动更新':!data.active?'VPN 启用后恢复自动检查':a.next>0?`${a.failed?'下次重试':'下次检查'} ${fmtTime(a.next)}`:'等待首次检查'
+  const summary=a.cached?`<span><b>${count(a.domains)}</b> 条域名</span><span><b>${count(a.v4)}</b> 个 IPv4 段</span><span><b>${count(a.v6)}</b> 个 IPv6 段</span>`:'<span>尚无本地规则，可立即下载</span>'
+  return `<section class="geo" aria-label="默认分流">
+    <div class="geo-row geo-mode">
+      <div>
+        <h3 class="geo-title">中国大陆直连 <span class="geo-state ${a.enabled&&a.failed?'late':use&&data.active?'good':''}">${esc(mode)}</span></h3>
+        <p class="geo-desc">${a.enabled?'按域名和目标地址匹配，未命中时使用手选节点。':'仅使用自定义规则，未命中时使用手选节点。'}</p>
+      </div>
+      ${settingSwitch('regionEnabled','国内直连',a.enabled,false,'切换国内直连，保留自定义规则')}
+    </div>
+    <div class="geo-source">
+      <div class="geo-row">
+        <div>
+          <h4>${ic('rules')} MetaCubeX <span>中国大陆规则库</span></h4>
+          <div class="geo-count">${summary}</div>
+        </div>
+        <div class="geo-control">
+          ${settingSwitch('regionAuto','每日自动更新',a.automatic,!a.enabled,'VPN 运行时每 24 小时检查一次')}
+          ${btn('updateRegion','立即更新','sync','sm',!a.enabled?'disabled':'')}
+        </div>
+      </div>
+      <div class="geo-note">
+        ${a.enabled&&status?`<strong role="status">${esc(status)}</strong>`:''}
+        <span>${a.checked?'最近检查 '+esc(fmtTime(a.checked)):'尚未检查'}</span>
+        <span>${esc(schedule)}</span>
+      </div>
+    </div>
+    <div class="geo-row geo-default">
+      <h3 class="geo-title">${ic('nodes')}其余公网流量</h3>
+      <span class="geo-target">${esc(data.active?nameOf(data.now):'VPN 已暂停，当前直连')}</span>
+    </div>
+  </section>`
+}
 function showRules(){
   const rows=data.rules.map((r,i)=>`<tr>
     <td><div class="pair"><button role="switch" class="toggle" aria-label="启用第 ${i+1} 条规则" aria-checked="${r.enabled}" data-act="toggle:${i}"></button><span class="muted">${i+1}</span></div></td>
     <td>${esc(rules[r.kind])}</td><td>${esc(r.value)}</td><td>${esc(targets[r.action])}</td>
     <td><div class="options">${iconBtn('up:'+i,'上移','up',i===0)}${iconBtn('down:'+i,'下移','down',i===data.rules.length-1)}${iconBtn('ruleMenu:'+i,'管理第 '+(i+1)+' 条规则','more')}</div></td>
     </tr>`).join('')
-  $('panel').innerHTML=`<div class="tools"><h2>规则顺序</h2><span class="muted mini">自上而下，首次匹配生效</span></div>
-  ${rows?`<table class="table rules"><thead><tr><th>启用 / 顺序</th><th>类型</th><th>匹配内容</th><th>去向</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`:blank('暂未添加自定义规则。公网流量默认使用当前线路。',btn('newRule','添加第一条规则','plus'))}
-  <div class="item"><div><h3 class="feedTitle">${ic('rules')} 其他公网流量 ${tag('默认')}</h3><p class="subline">没有匹配上述规则时生效</p></div><strong>当前线路</strong></div>
+  $('panel').innerHTML=`<div class="tools rule-heading"><h2>自定义规则 · ${data.rules.length}</h2><span class="muted mini">优先匹配，按列表顺序生效</span></div>
+  ${rows?`<table class="table rules"><thead><tr><th>启用 / 顺序</th><th>类型</th><th>匹配内容</th><th>去向</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table>`:`<p class="geo-empty">暂无自定义规则。添加后可让指定目标优先走代理、直连或拦截。</p>`}
+  ${regionCard()}
   ${tail('仅适用于主网络的公网流量。局域网保持直连，访客网络不受影响。')}`
 }
 function render(){

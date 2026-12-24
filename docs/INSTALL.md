@@ -2,7 +2,7 @@
 
 [English installation checklist](#english-installation-checklist) · [返回项目首页](../README.md)
 
-这是面向单一设备的候选版。请先在本地运行 `make demo`，确认功能适合自己的环境。安装会写入 LuCI 页面、一个系统服务和一个防火墙重载钩子。**只有首次手动启用后才会改变主网络的转发与 DNS 策略。**
+这是面向单一设备的候选版。请先在本地运行 `make demo`，确认功能适合自己的环境。安装会写入 LuCI 页面、一个系统服务和一个防火墙重载钩子。**VPN 服务运行时才会改变主网络的转发与 DNS 策略。**
 
 ## 目标设备
 
@@ -12,7 +12,7 @@
 | 固件 | OpenWrt 21.02 系列，经典 Lua LuCI，含 luci.jsonc、nixio 和模板解析器 |
 | 网络 | br-lan，双栈策略路由，firewall3，iptables 与 ip6tables 的 LAN 转发和 NAT 链 |
 | 命令 | ip、flock、timeout、curl、sha256sum、lua、uci、fw3，以及可用的 CA 证书 |
-| 核心 | 单独安装并校验的 Mihomo，位于 `/usr/bin/mihomo`，开发验证使用 v1.19.36 |
+| 核心 | 单独安装并校验的 Mihomo，须支持 MRS 与 `convert-ruleset`，位于 `/usr/bin/mihomo`，开发验证使用 v1.19.36 |
 | 空闲资源 | 优先级 910、表 19842、hl-tun 设备和本应用的安装路径均未占用 |
 
 先连接可信主网，准备本地有线恢复路径。备份现有 LuCI 系统配置、所有自定义文件和原有网络策略。确认有足够的可写存储和临时空间。不要在远程唯一管理通道上首次试用。其他接管 TUN、DNS 或防火墙的工具可能冲突。使用 firewall4、nftables 或其他机型时不要跳过预检。
@@ -26,7 +26,7 @@ rustup target add aarch64-unknown-linux-musl
 rustup component add rustfmt clippy
 make package
 cd dist
-BUNDLE=luci-app-hoshilinks-2.0.0-rc.1-aarch64-unknown-linux-musl
+BUNDLE=luci-app-hoshilinks-2.1.0-rc.1-aarch64-unknown-linux-musl
 shasum -a 256 -c "$BUNDLE.tar.gz.sha256"
 ```
 
@@ -40,7 +40,7 @@ Linux 也可使用 `sha256sum -c`。校验文件可检测传输损坏，仍需�
 
 ```sh
 umask 077
-BUNDLE=luci-app-hoshilinks-2.0.0-rc.1-aarch64-unknown-linux-musl
+BUNDLE=luci-app-hoshilinks-2.1.0-rc.1-aarch64-unknown-linux-musl
 sha256sum -c "$BUNDLE.tar.gz.sha256" &&
   tar -xzf "$BUNDLE.tar.gz" &&
   cd "$BUNDLE" &&
@@ -51,13 +51,13 @@ sha256sum -c "$BUNDLE.tar.gz.sha256" &&
 
 1. 重新打开 LuCI，在「网络 → HoshiLinks」查看空白管理页。若菜单未更新，先刷新或重新登录。
 2. 点击「添加节点」粘贴自己有权使用的链接，也可以在「订阅」里添加可信的 HTTPS 直链。建议先添加一条非计量线路。
-3. 在「节点」点「启用」，确认将接管主网并开启开机自启。启动后检查选中的线路。没有节点或配置校验失败时不能启用。
-4. 从主网络客户端核对管理入口、本地资源、双栈公网访问、普通 DNS 和切换结果。确认访客网络不受影响。测试延迟会实际访问外部检测目标。
+3. 在「节点」点「启用 VPN」，核对手选线路。新安装默认关闭开机自启，如需重启后也启用，请单独打开「开机自启」。没有节点或配置校验失败时不能启用。
+4. 在「分流规则」核对默认开启的国内直连和每日自动更新，等首次检查完成。若不需要，启动前即可关闭。通过主网客户端检查国内和海外新连接的实际去向、管理入口、本地资源、双栈公网访问、普通 DNS 和切换结果。确认访客网络不受影响。测试延迟会实际访问外部检测目标。
 5. 测试「暂停并直连」，核对上游恢复正常。需要时再启用，保留自己的加密备份，清理临时文件及不再需要的管理授权。
 
 ## 暂停、恢复和卸载
 
-暂停会将公网流量恢复为上游直连并取消开机自启。使用中的连接可能需要重建。如果管理页不可用，从本地管理通道执行以下两个命令。
+「暂停 VPN」恢复上游直连，保留开机设置。要在断电重启后继续保持暂停，还需关闭「开机自启」。反过来，运行中关闭自启也会保留当前连接。如果管理页不可用，可从本地管理通道按需操作。第一条命令仅关闭自启，第二条仅停止当前服务。
 
 ```sh
 /etc/init.d/hoshilinks disable
@@ -66,7 +66,7 @@ sha256sum -c "$BUNDLE.tar.gz.sha256" &&
 
 检查原出口、DNS 和防火墙。遇到残留先确认表 19842 与优先级 910 仍专属于本应用。只有在确认后才运行 `/etc/hoshilinks/policy down`。不要清空共享路由表或重置整机。
 
-- **保留数据**　备份 `/etc/hoshilinks/`，尤其是 `store.json` 和 `router.json`。文件含凭据，需单独加密。不要从不受信任的备份直接运行二进制或脚本。
+- **保留数据**　备份 `/etc/hoshilinks/`，尤其是 `store.json`、`router.json` 及对应的 `cn-*.mrs` 缓存。文件含凭据，需单独加密。不要从不受信任的备份直接运行二进制或脚本。
 - **卸载**　停用并核查后，确认 `firewall.hoshilinks` 的路径指向本项目、没有其他未提交的防火墙改动，再单独移除本项目的 UCI include。按[文件清单](ARCHITECTURE.md)逐项核对和移走本项目的服务、控制器、视图及专用目录。不要删除另行安装的 Mihomo 或用户已有配置。
 - **恢复**　核验与设备对应的备份和源代码。在隔离环境验证旧配置后再重新安装，手动还原对应版本的数据。公开候选版没有覆盖式升级功能。
 
@@ -75,5 +75,5 @@ sha256sum -c "$BUNDLE.tar.gz.sha256" &&
 1. Use a local wired fallback. Back up the router, including custom configuration. Verify the GL-MT3000 target, Lua LuCI, OpenWrt 21.02, firewall3, IPv4 and IPv6 iptables, br-lan and TUN. Do not bypass the platform checks.
 2. Build with `make package`. Independently verify an official Linux ARM64 Mihomo binary and provide it at `/usr/bin/mihomo`. Confirm no other service owns it. The archive does not contain the core.
 3. Transfer the archive and its checksum through a trusted connection to a new, owner-only temporary directory on the router. Verify the checksum, extract the archive and run `sh install.sh check` inside its extracted directory. Inspect each result before running `sh install.sh install`.
-4. Sign into LuCI and open Network → HoshiLinks. Add your own node or trusted HTTPS feed before enabling. Enable also sets automatic startup. Check local access, both address families, DNS, the selected route and guest isolation.
-5. Pause restores direct access and disables startup. If the page fails, use the two service commands above. Protect your local store, verify rollback and remove only the files and firewall include created by this installation. The separately supplied core is not owned by the installer.
+4. Sign into LuCI and open Network → HoshiLinks. Add your own node or trusted HTTPS feed before enabling. Set automatic startup separately. Confirm the first regional rule download or disable the regional option before starting. Check local access, both address families, DNS, regional and other connections, the selected route and guest isolation.
+5. Pause restores direct access. The startup preference stays unchanged. To keep the service off after a reboot, also disable automatic startup. The two service commands above control startup and the current session independently. Protect your local store, verify rollback and remove only the files and firewall include created by this installation. The separately supplied core is not owned by the installer.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 mod core;
 mod import;
+mod region;
 mod state;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -202,7 +203,7 @@ impl Layout {
         }
         let now = g.as_ref().and_then(|v| v["now"].as_str()).unwrap_or("");
         Ok(
-            json!({"active":alive,"now":now,"nodes":nodes,"feeds":feeds,"rules":s.rules,"rev":s.rev,"starting":g.is_none()&&self.active(),"configured":has_primary||!s.local.is_empty()||!s.feeds.is_empty()}),
+            json!({"active":alive,"now":now,"nodes":nodes,"feeds":feeds,"rules":s.rules,"region":self.region_status(&s.region),"rev":s.rev,"starting":g.is_none()&&self.active(),"configured":has_primary||!s.local.is_empty()||!s.feeds.is_empty()}),
         )
     }
     fn write(&self, s: &Store, want: &str) -> R<()> {
@@ -254,6 +255,9 @@ impl Layout {
         if op == "status" {
             return self.display(&self.store()?);
         }
+        if op == "updateRegion" {
+            return self.update_region(false, false);
+        }
         let _lock = if op != "delay" {
             Some(self.lock()?)
         } else {
@@ -261,7 +265,7 @@ impl Layout {
         };
         let mut s = self.store()?;
         if op == "preflight" {
-            let profile = s.config(self.template()?);
+            let profile = self.restore_region()?.config(self.template()?);
             check(has_source(&profile), NO_NODES)?;
             self.test(&profile)?;
             return Ok(json!({}));
@@ -356,6 +360,7 @@ impl Layout {
                     return Ok(json!({}));
                 }
             }
+            "regionSettings" => s.region.settings(o)?,
             "saveRule" | "dropRule" | "toggleRule" | "moveRule" => s.rule_change(op, o)?,
             _ => return err("未知操作"),
         }
@@ -378,7 +383,7 @@ fn start() -> R<Value> {
     match arg.as_str() {
         "prepare" => {
             let _guard = l.lock()?;
-            let conf = l.store()?.config(l.template()?);
+            let conf = l.restore_region()?.config(l.template()?);
             check(has_source(&conf), NO_NODES)?;
             atomic(
                 &l.run.join("runtime.json"),
@@ -388,12 +393,15 @@ fn start() -> R<Value> {
         }
         "ready" => {
             l.group()?;
+            l.verify_region(&l.store()?.config(l.template()?))?;
             return Ok(json!({}));
         }
+        "region-import" => return l.update_region(false, true),
         "sync" => {
             if !l.active() {
                 return Ok(json!({}));
             }
+            let _ = l.update_region(true, false);
             for f in l.store()?.feeds {
                 let tick = l.refresh_at(&f.id).max(f.at);
                 if f.hours > 0
