@@ -1,0 +1,37 @@
+# Build and editor state
+/target/
+/dist/
+/out/
+__pycache__/
+*.py[cod]
+.DS_Store
+.vscode/
+.idea/
+*.tmp
+*.log
+*.bak
+# Runtime, user configuration and private files
+.env
+.env.*
+private/
+router.json
+runtime.json
+store.json
+*.pending
+*.pem
+*.key
+*.age
+*.yaml
+*.yml
+!/.github/**/*.yml
+*.db
+*.sqlite*
+*.sock
+feed.*
+seed.*
+*.tar
+*.gz
+*.ipk
+mihomo
+hlctl
+/run-test/

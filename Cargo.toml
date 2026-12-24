@@ -1,0 +1,25 @@
+[package]
+name = "hlctl"
+version = "2.0.0-rc.1"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+rust-version = "1.89"
+description = "On-demand Mihomo management for the HoshiLinks LuCI application"
+repository = "https://github.com/XKHoshizora/luci-app-hoshilinks"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-saphyr = { version = "3.1", default-features = false, features = ["deserialize"] }
+base64 = "0.22"
+percent-encoding = "2"
+url = "2.5"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

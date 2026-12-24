@@ -1,0 +1,12 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-3.0-only
+START=99
+STOP=09
+USE_PROCD=1
+start_service() {
+    procd_open_instance
+    procd_set_param command /etc/hoshilinks/run
+    procd_set_param respawn 120 5 4
+    procd_set_param term_timeout 12
+    procd_close_instance
+}

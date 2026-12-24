@@ -1,0 +1,71 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# GL-MT3000, firewall3. Only route forwarded traffic from the main LAN.
+set -eu
+run=/var/run/hoshilinks
+# Insert RFC special-use networks when assembling the package.
+# @SPECIAL_NETWORKS@
+dev=hl-tun
+lan=br-lan
+pref=910
+table=19842
+[ -d "$run" ] || exit 0
+exec 9>"$run/policy.lock"
+flock -x 9
+# Match the same private rules on removal. Leave GL.iNet chains and defaults alone.
+fire_rule() {
+    kind=$1; chain=$2; shift 2
+    if "$tool" -w 4 -t "$kind" -C "$chain" "$@" 2>/dev/null; then
+        if [ "$action" = down ]; then "$tool" -w 4 -t "$kind" -D "$chain" "$@"; fi
+    elif [ "$action" = up ]; then
+        "$tool" -w 4 -t "$kind" -A "$chain" "$@"
+    fi
+}
+fire() {
+    for af in 4 6; do
+        if [ "$af" = 4 ]; then tool=iptables; target="$dns4"
+        else tool=ip6tables; target="$dns6"
+        fi
+        fire_rule filter forwarding_lan_rule -i "$lan" -o "$dev" -j ACCEPT
+        for proto in tcp udp; do
+            fire_rule nat prerouting_lan_rule -i "$lan" -p "$proto" --dport 53 -j DNAT --to-destination "$target"
+        done
+    done
+}
+action=${1:-}
+if [ "$action" = down ]; then
+    [ -f "$run/active" ] || [ -f "$run/installing" ] || exit 0
+    rm -f "$run/active" "$run/installing"
+    set +e
+    for af in 4 6; do
+        ip -"$af" rule del pref "$pref" iif "$lan" lookup "$table" 2>/dev/null
+    done
+    for net in $bypass4; do ip -4 route del throw "$net" table "$table" 2>/dev/null; done
+    ip -4 route del default dev "$dev" table "$table" 2>/dev/null
+    ip -6 route del "$global6" dev "$dev" table "$table" 2>/dev/null
+    fire
+    exit 0
+fi
+[ "$action" = up ] || exit 2
+[ -e "/sys/class/net/$dev" ] && [ -S "$run/control.sock" ] || exit 1
+for af in 4 6; do
+    if ip -"$af" rule list | grep "^$pref:" | grep -vq "iif $lan lookup $table"; then exit 1; fi
+    if [ ! -f "$run/active" ]; then
+        [ -z "$(ip -"$af" route list table "$table" 2>/dev/null || true)" ] || exit 1
+        ! ip -"$af" rule list | grep -q "^$pref:" || exit 1
+    fi
+done
+touch "$run/installing"
+for net in $bypass4; do
+    ip -4 route replace throw "$net" table "$table"
+done
+ip -4 route replace default dev "$dev" table "$table"
+ip -6 route replace "$global6" dev "$dev" table "$table"
+fire
+for af in 4 6; do
+    if ! ip -"$af" rule list | grep -q "^$pref:.*iif $lan lookup $table"; then
+        ip -"$af" rule add pref "$pref" iif "$lan" lookup "$table"
+    fi
+done
+touch "$run/active"
+rm -f "$run/installing"

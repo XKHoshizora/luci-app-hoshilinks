@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+if [ -f /var/run/hoshilinks/active ] && [ -e /sys/class/net/hl-tun ]; then
+    /etc/hoshilinks/policy up
+fi
