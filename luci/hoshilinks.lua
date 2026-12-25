@@ -23,7 +23,7 @@ end
 
 function show()
     if not allowed() then return end
-    http.header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'; img-src data:")
+    http.header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://www.gstatic.com/generate_204; form-action 'self'; base-uri 'none'; frame-ancestors 'self'; img-src data:")
     http.prepare_content("text/html; charset=UTF-8")
     require("luci.template").render("hoshilinks",{
         csrf=dispatcher.context.authtoken,
@@ -91,6 +91,10 @@ function change()
     -- Boot policy and the current session are independent. Only fixed commands
     -- run here and neither "start" nor "stop" changes the boot setting.
     if op=="autostart" or op=="start" or op=="stop" then
+        if fs.access("/var/run/hoshilinks/advanced-trial.json") then
+            http.write_json({ok=false,error="高级设置正在试用，请先保留或回退"})
+            return
+        end
         local boot=op=="autostart"
         if boot and type(obj.enabled)~="boolean" then
             http.write_json({ok=false,error="请指定是否开机自启"})

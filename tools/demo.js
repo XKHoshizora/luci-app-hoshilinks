@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fixture only. tools/package.py never includes this file in the device bundle.
+async function clientProbe(){throw Error('离线演示不进行联网检测。')}
 const demoStart=Date.now()
 const demoState={
   active:!demoEmpty,configured:!demoEmpty,boot:!demoEmpty,rev:1,now:demoEmpty?'':'n1',
@@ -31,6 +32,11 @@ function seedDemo(){
 }
 async function api(op){
   if(op==='status')return demoState
+  if(op==='advancedInfo')return {
+    current:{mtu:1400,stack:'gvisor',dns:['https://dns.google/dns-query','https://cloudflare-dns.com/dns-query']},
+    links:{lan:1400,wan:1400,recommended:1400},trial:null,
+    backup:{at:Math.floor(demoStart/1000)-7200,settings:{mtu:1380,stack:'mixed',dns:['tls://dns.google']}}
+  }
   const elapsed=(Date.now()-demoStart)/1000
   if(['connections','traffic'].includes(op))return {
     count:demoList.length,connections:demoList,down:Math.round(1250024*elapsed+200000*Math.sin(elapsed)),

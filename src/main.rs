@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+mod advanced;
 mod core;
 mod import;
 mod region;
@@ -81,6 +82,11 @@ impl Layout {
         Ok(Layout { base, run, prod })
     }
     fn lock(&self) -> R<File> {
+        let f = self.raw_lock()?;
+        self.trial_free()?;
+        Ok(f)
+    }
+    fn raw_lock(&self) -> R<File> {
         let f = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -249,6 +255,9 @@ impl Layout {
     }
     fn perform(&self, o: &Value) -> R<Value> {
         let op = o["op"].as_str().unwrap_or("");
+        if op.starts_with("advanced") {
+            return self.advanced(op, o);
+        }
         if op == "traffic" || op == "connections" {
             return self.traffic(op == "connections");
         }
@@ -381,8 +390,10 @@ fn start() -> R<Value> {
     let l = Layout::detect()?;
     let arg = std::env::args().nth(1).unwrap_or_default();
     match arg.as_str() {
+        "advanced-watch" | "advanced-probe" => return l.worker(arg == "advanced-probe"),
         "prepare" => {
-            let _guard = l.lock()?;
+            let _guard = l.raw_lock()?;
+            l.settle_restart()?;
             let conf = l.restore_region()?.config(l.template()?);
             check(has_source(&conf), NO_NODES)?;
             atomic(

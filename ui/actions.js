@@ -57,6 +57,7 @@ async function action(act){
   if(k==='cancel'){dismiss();return}
   if(k==='batch'){if(testing)testing=false;else await batch();return}
   if(testing){toast('请先停止批量测试');return}
+  if(k.startsWith("adv")){await advancedAction(k,i);return}
   const id=n?.key
   switch(k){
     case 'filter':tab=index;q='';pageNum=1;showNodes();break
@@ -149,7 +150,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='find'){q=e.target.value;pageNum=1;nodeRows()}
   if(e.target.id==='connSearch'){connQ=e.target.value;connPage=1;renderList()}
 })
-window.addEventListener('hashchange',()=>{testing=false;if(modal.open&&!pending)dismiss();page=hashPage();render();poll()})
+window.addEventListener('hashchange',()=>{testing=false;advancedNavigation();if(modal.open&&!pending)dismiss();page=hashPage();render();poll()})
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(renderGraph,110)})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending&&!modal.open){loadState();poll()}})
 window.addEventListener('pagehide',()=>{if(modal.open)dismiss()})

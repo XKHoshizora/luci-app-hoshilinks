@@ -18,13 +18,15 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = "aarch64-unknown-linux-musl"
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
 NAME = f"luci-app-hoshilinks-{VERSION}-{TARGET}"
-JS = ("common", "chart", "stats", "views", "manual", "dialogs", "actions")
+JS = ("common", "chart", "stats", "views", "manual", "dialogs", "advanced")
 
 
 def render() -> str:
     html = (ROOT / "luci/hoshilinks.htm").read_text()
-    css = (ROOT / "ui/style.css").read_text()
+    css = (ROOT / "ui/style.css").read_text() + "\n" + (ROOT / "ui/advanced.css").read_text() + "\n"
     js = "\n;\n".join((ROOT / f"ui/{name}.js").read_text() for name in JS)
+    # Bind events only after every view and action handler is defined.
+    js += "\n\n;\n" + (ROOT / "ui/actions.js").read_text()
     if "<%" in css + js or "</script>" in js or "</style>" in css:
         raise ValueError("Unexpected template delimiter")
     for kind, content in (("CSS", css), ("JS", js)):
@@ -117,15 +119,34 @@ def archive(bundle: dict[str, bytes], dest: Path) -> Path:
     return out
 
 
+def release_environment() -> dict[str, str]:
+    """Keep local filesystem paths out of panic locations in distributed ELFs."""
+    env = os.environ.copy()
+    flags = env.get("CARGO_ENCODED_RUSTFLAGS")
+    parts = flags.split("\x1f") if flags else env.get("RUSTFLAGS", "").split()
+    paths = [(Path.home(), "/build/home"),
+             (Path(env.get("CARGO_HOME", Path.home() / ".cargo")), "/build/cargo"),
+             (ROOT, "/build/hoshilinks")]
+    for base, label in paths:
+        if base.is_absolute() and len(base.parts) > 1:
+            parts.append(f"--remap-path-prefix={base}={label}")
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(parts)
+    return env
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     args = parser.parse_args()
     os.umask(0o077)
     os.chdir(ROOT)
-    subprocess.run(["cargo", "build", "--locked", "--release", "--target", TARGET], check=True)
+    subprocess.run(["cargo", "build", "--locked", "--release", "--target", TARGET],
+                   check=True, env=release_environment())
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     bundle = files(target / TARGET / "release" / "hlctl")
+    for path in (Path.home(), ROOT):
+        if len(path.parts) > 1 and os.fsencode(str(path) + os.sep) in bundle["hlctl"]:
+            raise ValueError("Local build path in binary. Review compiler path remapping.")
     out = archive(bundle, args.out.resolve())
     print("Created", out.name, "and its SHA-256 checksum.")
 

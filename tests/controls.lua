@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Exercise the actual Lua controller with fake init, HTTP and process modules.
 -- This test must never load router packages or invoke a service.
-local active,boot,calls,reply,request,preflight,fail
+local active,boot,calls,reply,request,preflight,fail,trial
 local function noop() end
 local dispatcher={context={authuser="root"}}
 package.loaded["luci.dispatcher"]=dispatcher
@@ -13,7 +13,7 @@ package.loaded["luci.jsonc"]={parse=function(data)
     if data=="test" then return request end
     return {ok=preflight}
 end}
-package.loaded["nixio.fs"]={access=function()return active end}
+package.loaded["nixio.fs"]={access=function(path) if path:match("advanced%-trial%.json$") then return trial end return active end}
 package.loaded["nixio"]={
     nanosleep=noop,fork=function()return 1 end,waitpid=noop,
     pipe=function()
@@ -54,6 +54,11 @@ for _,running in ipairs({true,false}) do
         assert(not perform("autostart","true") and #calls==0)
     end
 end
+trial=true
+for _,action in ipairs({"start","stop","autostart"}) do
+    assert(not perform(action,true) and #calls==0)
+end
+trial=false
 active=false;boot=false;preflight=false
 assert(not perform("start") and #calls==0)
 assert(not perform("autostart",true) and #calls==0)

@@ -26,7 +26,7 @@ rustup target add aarch64-unknown-linux-musl
 rustup component add rustfmt clippy
 make package
 cd dist
-BUNDLE=luci-app-hoshilinks-2.1.0-rc.1-aarch64-unknown-linux-musl
+BUNDLE=luci-app-hoshilinks-2.2.0-rc.1-aarch64-unknown-linux-musl
 shasum -a 256 -c "$BUNDLE.tar.gz.sha256"
 ```
 
@@ -40,7 +40,7 @@ Linux 也可使用 `sha256sum -c`。校验文件可检测传输损坏，仍需�
 
 ```sh
 umask 077
-BUNDLE=luci-app-hoshilinks-2.1.0-rc.1-aarch64-unknown-linux-musl
+BUNDLE=luci-app-hoshilinks-2.2.0-rc.1-aarch64-unknown-linux-musl
 sha256sum -c "$BUNDLE.tar.gz.sha256" &&
   tar -xzf "$BUNDLE.tar.gz" &&
   cd "$BUNDLE" &&
@@ -54,6 +54,14 @@ sha256sum -c "$BUNDLE.tar.gz.sha256" &&
 3. 在「节点」点「启用 VPN」，核对手选线路。新安装默认关闭开机自启，如需重启后也启用，请单独打开「开机自启」。没有节点或配置校验失败时不能启用。
 4. 在「分流规则」核对默认开启的国内直连和每日自动更新，等首次检查完成。若不需要，启动前即可关闭。通过主网客户端检查国内和海外新连接的实际去向、管理入口、本地资源、双栈公网访问、普通 DNS 和切换结果。确认访客网络不受影响。测试延迟会实际访问外部检测目标。
 5. 测试「暂停并直连」，核对上游恢复正常。需要时再启用，保留自己的加密备份，清理临时文件及不再需要的管理授权。
+
+## 已有 2.1 版的管理组件更新
+
+安装器只支持全新目标。已安装 2.1 的管理员如需手动更新，先确认分支、安装路径、数据结构、服务、策略和内核与本版匹配。其他版本或定制版本须先评估差异。保留本地管理通道。
+
+1. 分别备份系统配置和本应用的全部文件，校验加密备份可读。记录运行和自启状态、当前节点、接口参数及分流。核对新包 SHA-256 和包内 `manifest`。在独立目录用副本验证配置，避免连接在线控制套接字。
+2. 确认无人修改配置。只成套替换 `/etc/hoshilinks/hlctl`（0700）、`/usr/lib/lua/luci/controller/hoshilinks.lua` 和 `/usr/lib/lua/luci/view/hoshilinks.htm`（均为 0644）。使用安装包内完整页面，逐个在同目录暂存、比对摘要、原子替换。只清理匹配本控制器的 LuCI 模块缓存。保留原 `router.json`、`store.json`、规则文件和服务脚本。
+3. 刷新并确认原设置，检查转发、主网与访客网络。服务已运行且为非计量线路时，可在「高级设置」中测试当前连接。失败时先恢复上述三个旧文件并重新验证，勿用空白模板覆盖数据。以后保存过高级设置时，优先使用「载入备份」回退参数。记录管理组件版本与原安装包版本，避免混淆。
 
 ## 暂停、恢复和卸载
 

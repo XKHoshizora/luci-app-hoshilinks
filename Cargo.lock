@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "hlctl"
-version = "2.1.0-rc.1"
+version = "2.2.0-rc.1"
 dependencies = [
  "base64",
  "libc",

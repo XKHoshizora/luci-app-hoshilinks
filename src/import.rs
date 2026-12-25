@@ -388,7 +388,7 @@ pub fn parse_feed(s: &str) -> R<Vec<Value>> {
     Ok(a)
 }
 
-fn public(ip: IpAddr) -> bool {
+pub(crate) fn public(ip: IpAddr) -> bool {
     match ip.to_canonical() {
         IpAddr::V4(a) => {
             let [i, j, _, _] = a.octets();

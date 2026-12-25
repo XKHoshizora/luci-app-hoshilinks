@@ -31,6 +31,13 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(prod.count("function renderGraph("), 1)
         self.assertIn("pcdata(csrf)", prod)
         self.assertNotIn("demoState", prod)
+        self.assertIn("function showAdvanced()", prod)
+        self.assertIn("function advTrialView()", prod)
+        self.assertIn("function clientProbe()", prod)
+        self.assertIn("credentials:'omit'", prod)
+        self.assertIn("referrerPolicy:'no-referrer'", prod)
+        self.assertIn(".advWrap", prod)
+        self.assertIn("advancedInfo", preview.preview().decode())
         self.assertNotIn("script src=", prod)
         for html in (prod, preview.preview().decode(), preview.preview(True).decode()):
             js = html.split("<script>")[1].split("</script>")[0]

@@ -13,8 +13,13 @@
 ```sh
 make check
 make check-controls
+make check-advanced
 make package
 ```
+
+`make check-advanced` 通过本地 Unix 套接字模拟内核，启动实际的试用回退进程。会等待一次完整的 60 秒超时，并覆盖正常确认、恢复备份、断网、计量保护、暂停、并发操作、写入失败和服务意外重启。它不会接管设备网络。安装包构建会映射编译机路径，避免二进制里的诊断信息带上本机用户目录。
+
+可选的 `make check-ui` 需要开发环境已安装 Playwright 和 Chromium。它从打包模板和 LuCI 读取正式页面及浏览器安全策略，在 13 种宽度下拦截全部网络请求，用模拟数据验证移动布局、输入、备份、确认、手动回退、浏览器断网和计量保护。可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定已有的 Chromium。
 
 检查包括 Rust 单测、静态分析、图表插值、JavaScript 和 Shell 语法、模板渲染、空白配置与打包白名单。要在独立 Mihomo 进程中验证切换和配置重载，先单独取得已核验的**开发机原生**程序，使用其绝对路径运行以下命令。
 

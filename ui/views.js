@@ -96,8 +96,9 @@ function showRules(){
   ${tail('仅适用于主网络的公网流量。局域网保持直连，访客网络不受影响。')}`
 }
 function render(){
+  $('panel').classList.toggle('isAdvanced',page==='advanced')
   renderHeader();summary()
-  if(ready)({nodes:showNodes,feeds:showFeeds,rules:showRules,connections:showConnections})[page]()
+  if(ready)({nodes:showNodes,feeds:showFeeds,rules:showRules,connections:showConnections,advanced:showAdvanced})[page]()
 }
 let loading=false
 async function loadState(force=false){

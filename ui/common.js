@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const paths={
+  advanced:'M4 6h6m4 0h6M4 12h11m4 0h1M4 18h2m4 0h10M14 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M19 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  packet:'M4 5v14M20 5v14M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
+  resolver:'M2 12a10 10 0 1 1 20 0 10 10 0 1 1-20 0zm0 0h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20',
+  shield:'M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6z M8.5 12l2.4 2.4L16 9',
+  history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3.5 2',
+
   nodes:'M12 8v3m0 0-6 5m6-5 6 5 M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   feeds:'m12 2 10 5-10 5L2 7z M2 12l10 5 10-5 M2 17l10 5 10-5',
   rules:'M3 3h18a1 1 0 0 1 .8 1.6L14 14v7l-4-2v-5L2.2 4.6A1 1 0 0 1 3 3Z',
@@ -34,7 +40,7 @@ const number=(num,speed=false)=>{
   return text+' '+['B','KB','MB','GB','TB'][i]+(speed?'/s':'')
 }
 const fmtTime=iso=>{if(!iso)return '无更新时间';const t=new Date(typeof iso==='number'?iso*1000:iso);return isNaN(t)||t.getFullYear()<2001?'暂无记录':t.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}
-const pages={nodes:'节点',feeds:'订阅',rules:'分流规则',connections:'实时连接'}
+const pages={nodes:'节点',feeds:'订阅',rules:'分流规则',connections:'实时连接',advanced:'高级设置'}
 const title={...pages,nodes:'节点管理',feeds:'订阅管理'}
 const hashPage=()=>Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'nodes'
 let page=hashPage(), data={nodes:[],feeds:[],rules:[],active:false}, tab='all', q='', pageNum=1, connQ='', connPage=1
@@ -65,6 +71,17 @@ async function api(op,params={}){
     throw e
   }finally{clearTimeout(deadline)}
 }
+// A fresh, credential-free TLS request from the actual client. An opaque response
+// checks reachability only; the controller separately verifies HTTP 204 via Mihomo.
+async function clientProbe(){
+  const c=new AbortController(),timeout=setTimeout(()=>c.abort(),6900)
+  try{
+    await fetch('https://www.gstatic.com/generate_204?hl='+Date.now(),{
+      signal:c.signal,mode:'no-cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'
+    })
+  }catch{throw Error('浏览器联网检测未通过。请确认设备正连接主网络，且浏览器未拦截检测请求。')}
+  finally{clearTimeout(timeout)}
+}
 const filter=(text,query)=>String(text).toLocaleLowerCase().includes(query.toLocaleLowerCase().trim())
 const feedName=id=>id==='Personal'?'独立节点':data.feeds.find(f=>f.id===id)?.name||'订阅'
 const byKey=k=>data.nodes.find(n=>n.key===k)
@@ -87,6 +104,7 @@ function renderHeader(){
     nodes:btn('batch',testing?'测试中…':'测试延迟','test','',enabled?'':'disabled')+btn('newNode','添加节点','plus','main'),
     feeds:btn('refreshAll','全部更新','sync','',enabled&&data.feeds.length?'':'disabled')+btn('newFeed','添加订阅','plus','main'),
     rules:btn('newRule','添加规则','plus','main'),
+    advanced:advancedHeader(),
     connections:btn('poll','刷新','sync','',data.active?'':'disabled')
   })[page]
 }

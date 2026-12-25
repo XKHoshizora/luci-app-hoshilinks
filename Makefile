@@ -2,7 +2,7 @@
 PYTHON ?= python3
 export PYTHONDONTWRITEBYTECODE := 1
 
-.PHONY: check check-controls smoke smoke-rules package demo
+.PHONY: check check-controls check-advanced check-ui smoke smoke-rules package demo
 check:
 	cargo fmt --all --check
 	cargo clippy --locked --all-targets -- -D warnings
@@ -10,6 +10,13 @@ check:
 	node --test tests/chart.test.cjs
 	$(PYTHON) -m unittest discover -s tests -p 'test*.py' -v
 	@$(MAKE) --no-print-directory check-controls ALLOW_MISSING_LUA=1
+
+check-advanced:
+	cargo build --locked
+	$(PYTHON) tests/advanced_flow.py "$${CARGO_TARGET_DIR:-target}/debug/hlctl" --expiry
+
+check-ui:
+	PYTHON="$(PYTHON)" node tests/advanced_ui.cjs
 
 check-controls:
 	@for bin in "$$LUA51" lua5.1 lua luajit; do \

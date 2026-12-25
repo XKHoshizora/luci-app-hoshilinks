@@ -75,7 +75,7 @@ impl Layout {
         Ok(json!({"delay":ms}))
     }
     pub(crate) fn checker(&self) -> Command {
-        #[cfg(test)]
+        #[cfg(any(test, debug_assertions))]
         if !self.prod
             && let Some(path) = std::env::var_os("HOSHILINKS_TEST_CORE")
         {
