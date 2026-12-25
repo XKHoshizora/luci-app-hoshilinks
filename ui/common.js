@@ -23,8 +23,16 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const btn=(act,text,icon='',cls='sm',extra='')=>`<button type="button" class="btn ${cls}" data-act="${act}" ${extra}>${icon?ic(icon):''}${esc(text)}</button>`
 const iconBtn=(act,label,icon,disabled=false)=>`<button class="${icon==='more'?'dots':'iconbtn'}" type="button" data-act="${act}" title="${esc(label)}" aria-label="${esc(label)}" ${disabled?'disabled':''}>${ic(icon)}</button>`
 const tag=t=>`<span class="tabbadge">${esc(t)}</span>`
-const number=(num,speed=false)=>{if(!Number.isFinite(num))return '—';let i=0;num=Math.max(num,0);while(num>=1024&&i<4){i++;num/=1024}
-  return (i===0?Math.round(num):num.toFixed(num>=100?0:num>=10?1:2))+' '+['B','KB','MB','GB','TB'][i]+(speed?'/s':'')}
+const number=(num,speed=false)=>{
+  if(!Number.isFinite(num))return '—'
+  let i=0
+  num=Math.max(num,0)
+  while(num>=1024&&i<4){i++;num/=1024}
+  // Keep small rate changes visible without adding digits to cumulative totals.
+  let text=i===0?Math.round(num):speed?num.toPrecision(4):num.toFixed(num>=100?0:num>=10?1:2)
+  if(speed&&Number(text)===1024&&i<4){i++;text='1.000'}
+  return text+' '+['B','KB','MB','GB','TB'][i]+(speed?'/s':'')
+}
 const fmtTime=iso=>{if(!iso)return '无更新时间';const t=new Date(typeof iso==='number'?iso*1000:iso);return isNaN(t)||t.getFullYear()<2001?'暂无记录':t.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}
 const pages={nodes:'节点',feeds:'订阅',rules:'分流规则',connections:'实时连接'}
 const title={...pages,nodes:'节点管理',feeds:'订阅管理'}

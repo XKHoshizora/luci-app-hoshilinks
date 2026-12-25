@@ -45,7 +45,7 @@ The archive and checksum appear under `dist/`. Verify a separate [Mihomo release
 - **分流规则** evaluates enabled custom rules in order, then sends matching mainland China domains and address ranges directly. Other public traffic uses your selected node. Direct destinations see your upstream address. Switch off **国内直连** to keep only your custom rules and manual selection.
 - **每日自动更新** checks [MetaCubeX regional data](https://github.com/MetaCubeX/meta-rules-dat) every 24 hours while running. **立即更新** checks immediately. Disabling automatic updates retains the last valid rules. A failed check keeps the cache and retries after about an hour. With no valid cache, unmatched traffic uses the selected node. Subscription updates only change nodes.
 - The router uses visible HTTP, TLS and QUIC hostnames locally to match common web connections when DNS data is missing. It keeps the original destination. The rule source receives direct HTTPS requests from the router. See [security notes](SECURITY.md).
-- **实时连接** shows active connections and counters. Traffic samples arrive every two seconds. The browser draws a rolling 60-second graph about one sample behind real time.
+- **实时连接** shows active connections and counters. Traffic samples arrive every two seconds. Download and upload rates follow the tips of the 60-second graph, about one sample behind real time. Connection counts always use the latest sample. With reduced motion enabled, rates also show the latest sample directly.
 
 **Stopping the service or a failure can restore direct upstream access.** Only the main LAN is covered. Local destinations, guest traffic and the router's own outbound connections follow their existing routes. See [security notes](SECURITY.md).
 
